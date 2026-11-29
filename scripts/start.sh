@@ -17,6 +17,11 @@
 # handing the next one a card whose memory is not yet accounted for.
 # Naming services starts only those, in the same dependency order.
 #
+# Every service about to be started is stopped first, all of them before
+# the first one starts, however they were started: a running instance
+# would otherwise still hold its VRAM while the services before it in the
+# order size their pools. Running the script again is therefore a restart.
+#
 # The services are stopped with scripts/stop.sh, which frees their ports
 # whoever started them.
 set -euo pipefail
@@ -36,6 +41,8 @@ Usage: scripts/start.sh [-d|--daemon] [asr|tts|llm|web ...]
   -h         this help
 
 No service name starts all four, in the order ASR, TTS, LLM, web.
+Services already running are stopped first, so running this again is
+a restart.
 EOF
 }
 
@@ -101,8 +108,6 @@ start_one() {
         tn_log "ERROR: $script is missing or not executable" >&2
         return 1
     fi
-    # Free the port even when the service was started elsewhere.
-    "$(tn_stop_script "$name")" >/dev/null 2>&1 || true
     log="$(tn_log_path "$name")"
     if [ "$DAEMON" -eq 1 ]; then
         # nohup so the service survives the terminal that started it;
@@ -166,10 +171,13 @@ follow() {
     watch
 }
 
-# Services under systemd would fight for the ports; a no-op when none of
-# the named units is running. Only the services being taken over are
-# stopped: `start.sh web` must not pull the ASR, TTS and LLM units down.
-tn_stop_systemd_units "${SERVICES[@]}"
+# Only the services being started are stopped: `start.sh web` must not
+# pull ASR, TTS and the LLM down. stop.sh also stops their systemd units,
+# which would otherwise fight for the ports.
+if ! "$SCRIPT_DIR/stop.sh" "${SERVICES[@]}" >/dev/null; then
+    tn_log "ERROR: nothing was started, because a running instance could not be stopped" >&2
+    exit 1
+fi
 
 for name in "${SERVICES[@]}"; do
     if ! start_one "$name"; then

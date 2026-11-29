@@ -52,12 +52,17 @@ while IFS='=' read -r name value; do
 # that merely starts with one of them is not forwarded by accident.
 done < <(env | grep -E '^(TALKNEST_|ASR_|TTS_|LLM_|TN9B_|QWEN38_|TLS_|RUN_QWEN38=|HF_HOME=|PYTORCH_CUDA_ALLOC_CONF=)' || true)
 
-# Services running under systemd would fight for the ports: the stop
-# scripts below fuser-kill them into Restart=on-failure loops. Stop the
-# units cleanly first; a no-op when none are running. Only the services
-# being taken over are stopped: replacing one window must not pull the
-# other units down.
-tn_stop_systemd_units "${SERVICES[@]}"
+# Every service about to be started is stopped first, all of them before
+# the first one starts, as in scripts/start.sh: a running instance would
+# otherwise still hold its VRAM while the services before it in the order
+# size their pools. stop.sh closes the services' windows in this session,
+# frees their ports whoever started them, and stops their systemd units.
+# Only the services being started are stopped: replacing one window must
+# not pull the others down.
+if ! "$SCRIPT_DIR/stop.sh" "${SERVICES[@]}" >/dev/null; then
+    tn_log "ERROR: nothing was started, because a running instance could not be stopped" >&2
+    exit 1
+fi
 
 start_one() {
     local name="$1" script log cmd
@@ -66,9 +71,6 @@ start_one() {
         tn_log "ERROR: $script is missing or not executable" >&2
         return 1
     fi
-    # Free the port even when the service was started outside tmux.
-    tmux kill-window -t "$SESSION:$name" 2>/dev/null || true
-    "$(tn_stop_script "$name")" >/dev/null 2>&1 || true
 
     log="$(tn_log_path "$name")"
     cmd="'$script' 2>&1 | tee '$log'"

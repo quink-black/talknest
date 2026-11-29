@@ -53,6 +53,14 @@ start / stop / restart / status。日志走 journald。macOS 没有 systemd，
 三种方式可以互换：两种启动脚本都会先停掉正在运行的 systemd 单元，
 `scripts/stop.sh` 也覆盖三种方式收尾。不要同时运行，端口只有一个。
 
+## 重启与启动失败
+
+`scripts/start.sh` 与 `scripts/tmux_start.sh` 在启动第一个服务之前，先用
+`scripts/stop.sh` 把全部要启动的服务停掉，不论它们原先由哪种方式启动，
+然后才按依赖顺序逐个启动。因此对正在运行的服务再执行一次启动命令，效果
+就是重启。如果改为逐个替换，旧实例会在排在它前面的服务分配显存池时仍然
+占着显存。
+
 两条 systemd 细节值得知道：
 
 - LLM 单元用 `Requires=` 依赖 ASR 与 TTS，因此 ASR 或 TTS 未就绪时 LLM

@@ -216,6 +216,10 @@ scripts/stop.sh                   # 停止全部服务
 服务；`-d` 在就绪后打印每个服务的 PID、健康地址与日志路径并退出，进程脱离
 终端继续运行。
 
+启动前，`scripts/start.sh` 会先停掉全部要启动的服务，因此服务已经在运行时
+再执行一次就是重启。
+详细说明见 [docs/services.md](docs/services.md#重启与启动失败)。
+
 停止命令与启动方式无关：`scripts/stop.sh` 依次停掉处于运行状态的 systemd
 单元、关掉对应的 tmux window、按端口回收进程，因此三种启动方式都用同一条
 命令收尾。
