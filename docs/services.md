@@ -72,8 +72,15 @@ start / stop / restart / status。日志走 journald。macOS 没有 systemd，
 `server/services/stop_{asr,tts,llm}.sh` 与 `scripts/stop_web.sh` 按端口
 回收单个服务，也可以单独执行。端口取自 `scripts/ports.sh`，因此与
 `local.env` 里的覆盖一致。四者共用 `scripts/free_port.sh`：它用
-`lsof -nP -iTCP:<port> -sTCP:LISTEN -t` 找出监听者并 SIGKILL，之后复查
-端口是否真的空了，没空就报错退出。
+`lsof -nP -iTCP:<port> -sTCP:LISTEN -t` 找出监听者，把监听者连同它的全部
+子孙进程一起 SIGKILL，等这些进程退出后再复查端口是否真的空了。端口没空
+或者有进程没退出时，它就报错退出；`scripts/stop.sh` 在任一服务没能停止
+时也以非零状态退出。
+
+子孙进程必须一起回收，因为监听端口的进程不一定是占用资源的进程。vLLM
+的显存由子进程 `VLLM::EngineCore` 持有，而这个子进程并不监听端口。如果
+只杀掉 API server，EngineCore 会被 init 收养并一直占着显存，下一次启动
+ASR 就会因显存不足而失败。
 
 不用 Linux 的 `fuser -k PORT/tcp` 有两个原因：macOS 也带一个 `fuser`，
 但那是个 Perl 脚本，既不接受 `-k` 也不接受 `PORT/tcp`，而

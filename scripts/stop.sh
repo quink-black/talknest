@@ -6,6 +6,9 @@
 #
 # Usage: scripts/stop.sh [asr|tts|llm|web ...]   (default: every service)
 #
+# Exits non-zero when a port, or a process spawned by its listener, is
+# still held afterwards.
+#
 # The unit comes first on purpose: killing the listener of a running unit
 # would only trigger its Restart=on-failure and race the restart for the
 # port.
@@ -41,7 +44,15 @@ if command -v tmux >/dev/null 2>&1; then
     fi
 fi
 
+FAILED=()
 for name in "${SERVICES[@]}"; do
-    "$(tn_stop_script "$name")" || true
-    tn_log "$name stopped"
+    if "$(tn_stop_script "$name")"; then
+        tn_log "$name stopped"
+    else
+        FAILED+=("$name")
+    fi
 done
+if [ "${#FAILED[@]}" -gt 0 ]; then
+    tn_log "ERROR: could not stop: ${FAILED[*]}" >&2
+    exit 1
+fi
