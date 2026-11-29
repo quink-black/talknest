@@ -149,7 +149,9 @@ tn_report_failure() {
 
 # Block until the service answers its health URL, so the next one starts
 # against the memory the previous one actually took. A service that never
-# comes up fails the wait instead of burning the whole timeout.
+# comes up fails the wait instead of burning the whole timeout. Liveness is
+# checked before health, so a port answered by some other process does not
+# pass for a service that has already died.
 # Usage: tn_wait_ready <name> [pid]
 tn_wait_ready() {
     local name="$1" pid="${2:-}" url waited=0
@@ -158,14 +160,14 @@ tn_wait_ready() {
         return 0
     fi
     while [ "$waited" -lt "${TALKNEST_READY_TIMEOUT:-600}" ]; do
-        if curl -kfsS --max-time 3 "$url" >/dev/null 2>&1; then
-            tn_log "$name ready after ${waited}s"
-            return 0
-        fi
         if ! tn_service_alive "$name" "$pid"; then
             tn_log "ERROR: $name exited before becoming ready" >&2
             tn_report_failure "$name"
             return 1
+        fi
+        if curl -kfsS --max-time 3 "$url" >/dev/null 2>&1; then
+            tn_log "$name ready after ${waited}s"
+            return 0
         fi
         sleep 2
         waited=$((waited + 2))
