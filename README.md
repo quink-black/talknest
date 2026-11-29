@@ -218,7 +218,7 @@ scripts/stop.sh                   # 停止全部服务
 
 启动前，`scripts/start.sh` 会先停掉全部要启动的服务，因此服务已经在运行时
 再执行一次就是重启。指定 ASR 或 TTS 时 LLM 也会重启，因为 LLM 必须在这两个
-服务之后启动。
+服务之后启动。某个服务起不来时，脚本直接打印日志里的错误行和显存占用情况。
 详细说明见 [docs/services.md](docs/services.md#重启与启动失败)。
 
 停止命令与启动方式无关：`scripts/stop.sh` 依次停掉处于运行状态的 systemd

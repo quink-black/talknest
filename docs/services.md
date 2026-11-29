@@ -74,6 +74,10 @@ shell 能否访问 GPU。检查失败时脚本直接退出，既不停止也不�
 “Failed to infer device type”，llama.cpp 与 TTS 则会退回 CPU 运行。没有
 `nvidia-smi` 的机器跳过这项检查。
 
+某个服务没有就绪时，脚本在终端里打印该服务日志中的异常行，日志里没有
+异常行时打印最后几行。如果失败的是使用 GPU 的服务，脚本还会打印显存用量
+和占用显存的进程列表，因为这类失败大多是显存已经被占满。
+
 两条 systemd 细节值得知道：
 
 - LLM 单元用 `Requires=` 依赖 ASR 与 TTS，因此 ASR 或 TTS 未就绪时 LLM

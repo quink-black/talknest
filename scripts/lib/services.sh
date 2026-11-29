@@ -120,6 +120,33 @@ tn_check_gpu() {
     fi
 }
 
+# Print why a service did not come up: the exception lines of its log, or
+# its last lines when it has none, and for a GPU service what holds the
+# card's memory, since most failures there are a card that is already full.
+tn_report_failure() {
+    local name="$1" log esc lines
+    log="$TN_LOG_DIR/$name.current.log"
+    if [ -f "$log" ]; then
+        esc="$(printf '\033')"
+        # vLLM logs the root cause once per process and then a generic
+        # "Engine core initialization failed", so keep the distinct ones.
+        lines="$(sed "s/${esc}\[[0-9;]*m//g" "$log" \
+            | grep -oE '[A-Za-z_.]*(Error|Exception): .*' \
+            | awk '!seen[$0]++' | tail -n 3)"
+        if [ -z "$lines" ]; then
+            lines="$(tail -n 5 "$log")"
+        fi
+        tn_log "$log says:" >&2
+        printf '%s\n' "$lines" | sed 's/^/    /' >&2
+    fi
+    if tn_needs_gpu "$name" && command -v nvidia-smi >/dev/null 2>&1; then
+        tn_log "GPU memory (used, total): $(nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader 2>&1)" >&2
+        tn_log "processes holding GPU memory (pid, name, used):" >&2
+        nvidia-smi --query-compute-apps=pid,process_name,used_memory \
+            --format=csv,noheader 2>&1 | sed 's/^/    /' >&2
+    fi
+}
+
 # Block until the service answers its health URL, so the next one starts
 # against the memory the previous one actually took. A service that never
 # comes up fails the wait instead of burning the whole timeout.
@@ -136,13 +163,15 @@ tn_wait_ready() {
             return 0
         fi
         if ! tn_service_alive "$name" "$pid"; then
-            tn_log "ERROR: $name exited before becoming ready; see $TN_LOG_DIR/$name.current.log" >&2
+            tn_log "ERROR: $name exited before becoming ready" >&2
+            tn_report_failure "$name"
             return 1
         fi
         sleep 2
         waited=$((waited + 2))
     done
     tn_log "ERROR: $name not ready at $url after ${waited}s" >&2
+    tn_report_failure "$name"
     return 1
 }
 
