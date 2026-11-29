@@ -68,6 +68,12 @@ start / stop / restart / status。日志走 journald。macOS 没有 systemd，
 显卡的容量是按三个服务同时驻留来分配的，那么 TTS 与 LLM 都在显存里时，
 ASR 的加载会因显存不足而失败。
 
+要启动的服务里有 ASR、TTS 或 LLM 时，脚本先用 `nvidia-smi -L` 检查当前
+shell 能否访问 GPU。检查失败时脚本直接退出，既不停止也不启动任何服务。
+沙箱或容器没有映射 `/dev/nvidia*` 时会出现这种情况：vLLM 此时只报出
+“Failed to infer device type”，llama.cpp 与 TTS 则会退回 CPU 运行。没有
+`nvidia-smi` 的机器跳过这项检查。
+
 两条 systemd 细节值得知道：
 
 - LLM 单元用 `Requires=` 依赖 ASR 与 TTS，因此 ASR 或 TTS 未就绪时 LLM

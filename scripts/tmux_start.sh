@@ -53,6 +53,8 @@ while IFS='=' read -r name value; do
 # that merely starts with one of them is not forwarded by accident.
 done < <(env | grep -E '^(TALKNEST_|ASR_|TTS_|LLM_|TN9B_|QWEN38_|TLS_|RUN_QWEN38=|HF_HOME=|PYTORCH_CUDA_ALLOC_CONF=)' || true)
 
+tn_check_gpu "${SERVICES[@]}" || exit 1
+
 # Every service about to be started is stopped first, all of them before
 # the first one starts, as in scripts/start.sh: a running instance would
 # otherwise still hold its VRAM while the services before it in the order

@@ -92,6 +92,34 @@ tn_service_alive() {
     [ -n "$2" ] && kill -0 "$2" 2>/dev/null
 }
 
+# Whether any of the named services runs on the GPU.
+tn_needs_gpu() {
+    local name
+    for name in "$@"; do
+        case "$name" in
+            asr|tts|llm) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# A shell that cannot reach the GPU, such as a sandbox or container
+# without the /dev/nvidia* nodes, starts vLLM into "Failed to infer device
+# type" and lets llama.cpp and TTS fall back to the CPU. Check once before
+# anything is stopped or started. Without nvidia-smi there is no NVIDIA
+# GPU to check, so the check passes.
+# Usage: tn_check_gpu [name ...]
+tn_check_gpu() {
+    local out
+    tn_needs_gpu "$@" || return 0
+    command -v nvidia-smi >/dev/null 2>&1 || return 0
+    if ! out="$(nvidia-smi -L 2>&1)"; then
+        tn_log "ERROR: this shell cannot reach the GPU: $out" >&2
+        tn_log "ERROR: run the start script from a shell with access to /dev/nvidia*, not from a sandbox or container" >&2
+        return 1
+    fi
+}
+
 # Block until the service answers its health URL, so the next one starts
 # against the memory the previous one actually took. A service that never
 # comes up fails the wait instead of burning the whole timeout.

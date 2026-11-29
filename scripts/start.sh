@@ -173,6 +173,8 @@ follow() {
     watch
 }
 
+tn_check_gpu "${SERVICES[@]}" || exit 1
+
 # Only the services being started are stopped: `start.sh web` must not
 # pull ASR, TTS and the LLM down. stop.sh also stops their systemd units,
 # which would otherwise fight for the ports.
