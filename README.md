@@ -207,7 +207,7 @@ orchestrator 即可生效。
 ```bash
 scripts/start.sh                  # 启动全部服务，按依赖顺序等待就绪
 scripts/start.sh -d               # 同上，就绪后脚本退出，服务留在后台
-scripts/start.sh asr tts          # 只启动指定的服务
+scripts/start.sh asr tts          # 只启动指定的服务（连带重启 LLM）
 scripts/stop.sh                   # 停止全部服务
 ```
 
@@ -217,7 +217,8 @@ scripts/stop.sh                   # 停止全部服务
 终端继续运行。
 
 启动前，`scripts/start.sh` 会先停掉全部要启动的服务，因此服务已经在运行时
-再执行一次就是重启。
+再执行一次就是重启。指定 ASR 或 TTS 时 LLM 也会重启，因为 LLM 必须在这两个
+服务之后启动。
 详细说明见 [docs/services.md](docs/services.md#重启与启动失败)。
 
 停止命令与启动方式无关：`scripts/stop.sh` 依次停掉处于运行状态的 systemd

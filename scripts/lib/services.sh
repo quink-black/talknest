@@ -170,6 +170,28 @@ tn_resolve_services() {
     done <<< "$ordered"
 }
 
+# The LLM has to start after ASR and TTS, so starting either of them
+# restarts the LLM as well, as Requires= does for talknest-llm.service.
+# -fit sizes the LLM offload to the VRAM free at its own startup, and ASR
+# holds more VRAM while it loads than its pool once it runs: with
+# ASR_QUANT=fp8, vLLM reads the full-precision checkpoint onto the card
+# and quantizes it there, which does not fit beside a resident TTS and LLM
+# on a card sized for the three.
+# Usage: tn_add_dependents   (extends TN_REQUESTED)
+tn_add_dependents() {
+    local name base=0 llm=0
+    for name in "${TN_REQUESTED[@]}"; do
+        case "$name" in
+            asr|tts) base=1 ;;
+            llm) llm=1 ;;
+        esac
+    done
+    if [ "$base" -eq 1 ] && [ "$llm" -eq 0 ]; then
+        tn_log "llm is restarted too: it has to start after asr and tts"
+        tn_resolve_services "${TN_REQUESTED[@]}" llm
+    fi
+}
+
 # Services running under systemd would fight for the ports: killing the
 # listener pushes the units into their Restart=on-failure loop, so stop
 # the units cleanly first. A no-op when none are running.

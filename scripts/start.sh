@@ -15,7 +15,8 @@
 # sizes the offload to the VRAM that is free at its own startup, so the
 # LLM comes last and a service that fails stops the sequence rather than
 # handing the next one a card whose memory is not yet accounted for.
-# Naming services starts only those, in the same dependency order.
+# Naming services starts only those, in the same dependency order; naming
+# ASR or TTS brings the LLM along, because it has to start after them.
 #
 # Every service about to be started is stopped first, all of them before
 # the first one starts, however they were started: a running instance
@@ -41,8 +42,8 @@ Usage: scripts/start.sh [-d|--daemon] [asr|tts|llm|web ...]
   -h         this help
 
 No service name starts all four, in the order ASR, TTS, LLM, web.
-Services already running are stopped first, so running this again is
-a restart.
+Naming asr or tts restarts llm too. Services already running are
+stopped first, so running this again is a restart.
 EOF
 }
 
@@ -65,6 +66,7 @@ if [ "${#REQUESTED[@]}" -gt 0 ]; then
 else
     tn_resolve_services || exit 2
 fi
+tn_add_dependents
 SERVICES=("${TN_REQUESTED[@]}")
 
 STARTED=()

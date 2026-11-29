@@ -61,6 +61,13 @@ start / stop / restart / status。日志走 journald。macOS 没有 systemd，
 就是重启。如果改为逐个替换，旧实例会在排在它前面的服务分配显存池时仍然
 占着显存。
 
+指定 `asr` 或 `tts` 时，两个脚本会连带重启 LLM，效果与 systemd 单元的
+`Requires=` 一致。这样做有两个原因：`-fit` 按 LLM 启动那一刻剩余的显存
+选择卸载层数；ASR 加载期间占用的显存也比运行时的显存池多，因为
+`ASR_QUANT=fp8` 时 vLLM 先把全精度 checkpoint 读到显卡上再量化。如果
+显卡的容量是按三个服务同时驻留来分配的，那么 TTS 与 LLM 都在显存里时，
+ASR 的加载会因显存不足而失败。
+
 两条 systemd 细节值得知道：
 
 - LLM 单元用 `Requires=` 依赖 ASR 与 TTS，因此 ASR 或 TTS 未就绪时 LLM

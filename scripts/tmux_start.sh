@@ -27,6 +27,7 @@ SESSION="${TALKNEST_SESSION:-talknest}"
 # scripts/start.sh: -fit sizes the LLM offload to the VRAM that is free
 # when the LLM starts, so the LLM has to come after ASR and TTS.
 tn_resolve_services "$@" || exit 2
+tn_add_dependents
 SERVICES=("${TN_REQUESTED[@]}")
 
 # A tmux window closes as soon as the service pipeline exits, so the
