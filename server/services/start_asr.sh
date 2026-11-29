@@ -39,10 +39,18 @@ esac
 ASR_VENV="${ASR_VENV:-}"
 MODEL_ROOT="${TALKNEST_MODEL_ROOT:-$(dirname -- "$REPO_ROOT")/model}"
 ASR_MODEL="${ASR_MODEL:-$MODEL_ROOT/Qwen3-ASR-1.7B}"
-# Fraction of *total* VRAM, so it needs retuning per card: 0.50 is the
-# smallest pool on a 12G card that still leaves ASR a usable KV cache
-# (~7500 tokens); 0.45 and below fail to start.
+# Fraction of *total* VRAM, so it needs retuning per card: on a 12G card
+# 0.50 leaves bf16 weights a KV cache of ~7500 tokens. The smallest pool
+# that still starts is set by ASR_MAX_LEN below.
 ASR_GPU_UTIL="${ASR_GPU_UTIL:-0.50}"
+# Longest request, in tokens. vLLM refuses to start unless the KV cache
+# left in the pool holds one request of this length, and that cache is
+# what remains after weights and activations, which moves with whatever
+# else allocates on the card while vLLM profiles. An utterance is capped
+# at 20 s (vad.max_speech_ms in server/config.yaml) and Qwen3-ASR spends
+# 13 audio tokens per second, so a request stays under 500 tokens with
+# its prompt and transcript; a longer limit only narrows the margin.
+ASR_MAX_LEN="${ASR_MAX_LEN:-2048}"
 # Batching bounds the activation peak vLLM profiles for; voice duty is one
 # short utterance at a time, so the defaults only waste VRAM.
 ASR_MAX_BATCHED="${ASR_MAX_BATCHED:-2048}"
@@ -78,7 +86,7 @@ export MAX_JOBS="${MAX_JOBS:-4}"
 export HF_HOME="${HF_HOME:-$MODEL_ROOT/.cache/hf}"
 ARGS=(
     --served-model-name Qwen3-ASR-1.7B --host 127.0.0.1 --port "$ASR_PORT"
-    --max-model-len 4096 --gpu-memory-utilization "$ASR_GPU_UTIL"
+    --max-model-len "$ASR_MAX_LEN" --gpu-memory-utilization "$ASR_GPU_UTIL"
     --max-num-batched-tokens "$ASR_MAX_BATCHED" --max-num-seqs "$ASR_MAX_SEQS"
 )
 if [ -n "$ASR_QUANT" ]; then
